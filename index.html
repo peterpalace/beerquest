@@ -101,7 +101,8 @@ function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(see
 /* ---------- bitmap font 5x7 ---------- */
 const FONT={A:'01110 10001 10001 11111 10001 10001 10001',B:'11110 10001 10001 11110 10001 10001 11110',C:'01110 10001 10000 10000 10000 10001 01110',D:'11110 10001 10001 10001 10001 10001 11110',E:'11111 10000 10000 11110 10000 10000 11111',F:'11111 10000 10000 11110 10000 10000 10000',G:'01110 10001 10000 10111 10001 10001 01111',H:'10001 10001 10001 11111 10001 10001 10001',I:'01110 00100 00100 00100 00100 00100 01110',J:'00111 00010 00010 00010 00010 10010 01100',K:'10001 10010 10100 11000 10100 10010 10001',L:'10000 10000 10000 10000 10000 10000 11111',M:'10001 11011 10101 10101 10001 10001 10001',N:'10001 11001 10101 10011 10001 10001 10001',O:'01110 10001 10001 10001 10001 10001 01110',P:'11110 10001 10001 11110 10000 10000 10000',Q:'01110 10001 10001 10001 10101 10010 01101',R:'11110 10001 10001 11110 10100 10010 10001',S:'01111 10000 10000 01110 00001 00001 11110',T:'11111 00100 00100 00100 00100 00100 00100',U:'10001 10001 10001 10001 10001 10001 01110',V:'10001 10001 10001 10001 10001 01010 00100',W:'10001 10001 10001 10101 10101 11011 10001',X:'10001 10001 01010 00100 01010 10001 10001',Y:'10001 10001 01010 00100 00100 00100 00100',Z:'11111 00001 00010 00100 01000 10000 11111',
 0:'01110 10001 10011 10101 11001 10001 01110',1:'00100 01100 00100 00100 00100 00100 01110',2:'01110 10001 00001 00010 00100 01000 11111',3:'11110 00001 00001 01110 00001 00001 11110',4:'00010 00110 01010 10010 11111 00010 00010',5:'11111 10000 11110 00001 00001 10001 01110',6:'00110 01000 10000 11110 10001 10001 01110',7:'11111 00001 00010 00100 01000 01000 01000',8:'01110 10001 10001 01110 10001 10001 01110',9:'01110 10001 10001 01111 00001 00010 01100',
-'!':'00100 00100 00100 00100 00100 00000 00100','?':'01110 10001 00001 00010 00100 00000 00100','.':'00000 00000 00000 00000 00000 01100 01100',',':'00000 00000 00000 00000 00100 00100 01000',':':'00000 01100 01100 00000 01100 01100 00000','/':'00001 00001 00010 00100 01000 10000 10000','-':'00000 00000 00000 01110 00000 00000 00000','+':'00000 00100 00100 11111 00100 00100 00000',"'":'00100 00100 01000 00000 00000 00000 00000'};
+'!':'00100 00100 00100 00100 00100 00000 00100','?':'01110 10001 00001 00010 00100 00000 00100','.':'00000 00000 00000 00000 00000 01100 01100',',':'00000 00000 00000 00000 00100 00100 01000',':':'00000 01100 01100 00000 01100 01100 00000','/':'00001 00001 00010 00100 01000 10000 10000','-':'00000 00000 00000 01110 00000 00000 00000','+':'00000 00100 00100 11111 00100 00100 00000',"'":'00100 00100 01000 00000 00000 00000 00000',
+'À':'01000 00100 01110 10001 11111 10001 10001','È':'01000 00100 11111 10000 11110 10000 11111','É':'00010 00100 11111 10000 11110 10000 11111','Ì':'01000 00100 01110 00100 00100 00100 01110','Ò':'01000 00100 01110 10001 10001 10001 01110','Ù':'01000 00100 10001 10001 10001 10001 01110'};
 const GL={};for(const k in FONT)GL[k]=FONT[k].split(' ').map(r=>parseInt(r,2));
 function glyphs(g,s,ox,oy,sc,col){g.fillStyle=col;for(let i=0;i<s.length;i++){const gl=GL[s[i]];if(!gl)continue;for(let y=0;y<7;y++){const row=gl[y];for(let x=0;x<5;x++)if(row&(16>>x))g.fillRect(ox+(i*6+x)*sc,oy+y*sc,sc,sc);}}}
 const tcache=new Map();
@@ -345,7 +346,7 @@ function gen(){while(genX<camX+W+140){let tot=0;for(const p of PATW)if(p[0]!==la
     for(const p of PATW){if(p[0]===lastPat)continue;if((r-=p[1])<=0){name=p[0];break;}}
     lastPat=name;genX+=PAT[name](genX)+rint(84,150);}}
 
-function reset(){solids=[];plats=[];items=[];foes=[];parts=[];pops=[];camX=0;genX=250;frame=0;score=0;beers=0;lvBeers=0;level=1;hearts=3;timeLeft=99;tAcc=0;shake=0;banner=null;spawnT=150;backT=0;lastPat='';paused=false;drunkSt=0;
+function reset(){solids=[];plats=[];items=[];foes=[];parts=[];pops=[];camX=0;genX=250;frame=0;score=0;beers=0;lvBeers=0;level=1;hearts=3;timeLeft=99;tAcc=0;shake=0;banner=null;spawnT=150;backT=0;lastPat='';paused=false;drunkSt=0;quipT=0;
   P={x:118,y:GY-30,w:10,h:30,vx:0,vy:0,dir:1,ground:true,coy:0,buf:0,inv:0,hurt:0,an:0};
   addItem('beer',160,GY-13);addItem('beer',182,GY-13);addItem('beer',204,GY-34);addItem('beer',222,GY-48);gen();}
 function start(){reset();state='play';inp.jp=false;nextT=0;mstep=0;banner={t:0,s:'VIA!'};$('bPause').textContent='PAUSA';}
@@ -399,6 +400,18 @@ function hurt(f){hearts--;P.inv=140;P.hurt=24;P.vy=-3.6;P.vx=(P.x+P.w/2<f.x+f.w/
   for(let i=0;i<8;i++)parts.push({x:P.x+5,y:P.y+12,vx:rnd(-2,2),vy:rnd(-2.5,0),life:rint(14,24),c:pick(['#fff','#ff3b4a','#ffd24a']),g:.12});
   if(hearts<=0)gameOver(0);}
 
+/* ---------- quips: now and then the hero says something while jumping over kids and mums ---------- */
+const QUIPS={kid:['PAPÀ TORNA SUBITO!','SCUSA, CAMPIONE!','PERMESSO, PICCOLETTO!','NON DIRLO ALLA MAMMA!','VAI A FARE I COMPITI!','DA GRANDE CAPIRAI!',"L'ARANCIATA È DI LÀ!",'ZIO HA FRETTA!','CHI ARRIVA ULTIMO PAGA!','OPLÀ!','SALUTAMI LA MAESTRA!',"È L'ORA DELLA NANNA!",'OCCHIO CHE PASSO!'],
+  scoot:['BEL MONOPATTINO!','E IL CASCO?','FRECCIA A DESTRA!','PIANO CON QUEL BOLIDE!'],
+  mom:['BUONASERA, SIGNORA!','PERMESSO, SIGNORA!','CHE BEL BAMBINO!','SCUSI, EMERGENZA BIRRA!','MI SALUTI SUO MARITO!','TUTTO SOTTO CONTROLLO!','SONO IN MISSIONE!','QUANTI CAVALLI HA?','DORME COME UN ANGELO!','LA BIRRA CHIAMA!','TORNO PER CENA, GIURO!','NON MI HA VISTO, VERO?','BELLA SERATA, EH?','COMPLIMENTI PER IL PUPO!']};
+const recent=[];let quipT=0;
+function quip(t){const pool=QUIPS[t==='mom'?'mom':t==='scoot'&&Math.random()<.6?'scoot':'kid'];let s=pool[0];for(let i=0;i<8;i++){s=pick(pool);if(!recent.includes(s))break;}
+  recent.push(s);if(recent.length>6)recent.shift();if(drunkSt>=2&&Math.random()<.35)s=s.replace(/[!?]$/,'')+'... HIC!';
+  pops=pops.filter(p=>p.f!==P);pops.push({f:P,s,t:0,life:105,b:1});quipT=frame+200;}
+function jumpOvers(){const pc=P.x+P.w/2,feet=P.y+P.h;for(const f of foes){const fc=f.t==='mom'?f.x+(f.dir<0?-3:f.w+3):f.x+f.w/2,sd=pc<fc?-1:1;
+    if(f.sd&&sd!==f.sd&&!P.ground&&P.hurt<=0&&P.inv<=0&&feet<f.y+f.h-6&&feet>f.y-60&&frame>quipT&&Math.random()<.45)quip(f.t);
+    f.sd=sd;}}
+
 /* ---------- items ---------- */
 function addBeers(n){beers+=n;lvBeers+=n;const st=beers>=36?4:beers>=26?3:beers>=16?2:beers>=8?1:0;
   if(st>drunkSt){drunkSt=st;pops.push({x:P.x+5,y:P.y-22,s:['','BRILLO!','ALTICCIO!','UBRIACO!','SBRONZO!'][st],c:'#9aff8a',t:0,life:90});}
@@ -424,6 +437,7 @@ function update(){frame++;
   updFoes();
   for(const it of items){it.t+=.08;if(!it.got&&P.x-2<it.x+6&&P.x+P.w+2>it.x-6&&P.y-2<it.y+7&&P.y+P.h+2>it.y-7)collect(it);}
   if(P.inv<=0){const px=P.x+1,py=P.y+5,pw=P.w-2,ph=P.h-6;outer:for(const f of foes)for(const b of foeBoxes(f))if(px<b[0]+b[2]&&px+pw>b[0]&&py<b[1]+b[3]&&py+ph>b[1]){hurt(f);break outer;}}
+  if(state==='play')jumpOvers();
   updParts();if(shake>0)shake--;if(banner&&++banner.t>100)banner=null;
   if(frame%30===0){const lim=camX-70;solids=solids.filter(s=>s.x+s.w>lim);plats=plats.filter(s=>s.x+s.w>lim);items=items.filter(s=>!s.got&&s.x>lim);foes=foes.filter(f=>f.x>lim-30&&f.x<camX+W+(f.t==='kid'&&f.dir>0?50:320));}
   music();}
