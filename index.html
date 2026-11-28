@@ -23,6 +23,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;overscroll-b
 #brand{font-size:11px;letter-spacing:.2em;text-align:center;color:var(--amber);padding:16px 0 0;text-shadow:2px 2px 0 #3a1c08}
 #keys{display:flex;justify-content:space-between;align-items:center;padding:16px 6vw clamp(10px,4vh,36px)}
 #dpad{display:flex;gap:10px;touch-action:none;padding:14px;margin:-14px}
+#dpad,#jw{will-change:transform,filter}
 .dk,#kJ{display:grid;place-items:center;touch-action:none;cursor:pointer}
 .dk{width:clamp(62px,21vw,92px);aspect-ratio:1;border-radius:14px;background:var(--key);border:3px solid var(--edge);
   box-shadow:inset 0 4px 0 var(--keyhi),inset 0 -5px 0 #241a4a,0 5px 0 var(--edge)}
@@ -63,7 +64,7 @@ body:not(.touch) #tip .t{display:none}
         <div class="dk" id="kL" role="button" aria-label="Sinistra"><svg viewBox="0 0 10 10"><path d="M8 0v10L1 5z"/></svg></div>
         <div class="dk" id="kR" role="button" aria-label="Destra"><svg viewBox="0 0 10 10"><path d="M2 0v10l7-5z"/></svg></div>
       </div>
-      <div id="kJ" role="button" aria-label="Salta">SALTA</div>
+      <div id="jw"><div id="kJ" role="button" aria-label="Salta">SALTA</div></div>
     </div>
     <div id="sys">
       <button id="bPause" type="button">PAUSA</button>
@@ -320,6 +321,7 @@ function music(){if(!aok())return;const t=ac.currentTime;if(nextT<t)nextT=t+.05;
 let state='title',paused=false,frame=0,overT=0,overKind=0,newRec=false;
 let P,solids=[],plats=[],items=[],foes=[],parts=[],pops=[];
 let camX=0,genX=0,score=0,beers=0,lvBeers=0,level=1,hearts=3,timeLeft=99,tAcc=0,shake=0,banner=null,spawnT=0,backT=0,lastPat='';
+let drunkSt=0;
 let best=0;try{best=parseInt(localStorage.getItem('beerquest_best'),10)||0;}catch(e){}
 const isTouch=()=>document.body.classList.contains('touch');
 
@@ -343,7 +345,7 @@ function gen(){while(genX<camX+W+140){let tot=0;for(const p of PATW)if(p[0]!==la
     for(const p of PATW){if(p[0]===lastPat)continue;if((r-=p[1])<=0){name=p[0];break;}}
     lastPat=name;genX+=PAT[name](genX)+rint(84,150);}}
 
-function reset(){solids=[];plats=[];items=[];foes=[];parts=[];pops=[];camX=0;genX=250;frame=0;score=0;beers=0;lvBeers=0;level=1;hearts=3;timeLeft=99;tAcc=0;shake=0;banner=null;spawnT=150;backT=0;lastPat='';paused=false;
+function reset(){solids=[];plats=[];items=[];foes=[];parts=[];pops=[];camX=0;genX=250;frame=0;score=0;beers=0;lvBeers=0;level=1;hearts=3;timeLeft=99;tAcc=0;shake=0;banner=null;spawnT=150;backT=0;lastPat='';paused=false;drunkSt=0;
   P={x:118,y:GY-30,w:10,h:30,vx:0,vy:0,dir:1,ground:true,coy:0,buf:0,inv:0,hurt:0,an:0};
   addItem('beer',160,GY-13);addItem('beer',182,GY-13);addItem('beer',204,GY-34);addItem('beer',222,GY-48);gen();}
 function start(){reset();state='play';inp.jp=false;nextT=0;mstep=0;banner={t:0,s:'VIA!'};$('bPause').textContent='PAUSA';}
@@ -398,7 +400,9 @@ function hurt(f){hearts--;P.inv=140;P.hurt=24;P.vy=-3.6;P.vx=(P.x+P.w/2<f.x+f.w/
   if(hearts<=0)gameOver(0);}
 
 /* ---------- items ---------- */
-function addBeers(n){beers+=n;lvBeers+=n;while(lvBeers>=10){lvBeers-=10;level++;score+=1000;banner={t:0,s:'LIVELLO '+level+'!'};sfx.level();}}
+function addBeers(n){beers+=n;lvBeers+=n;const st=beers>=36?4:beers>=26?3:beers>=16?2:beers>=8?1:0;
+  if(st>drunkSt){drunkSt=st;pops.push({x:P.x+5,y:P.y-22,s:['','BRILLO!','ALTICCIO!','UBRIACO!','SBRONZO!'][st],c:'#9aff8a',t:0,life:90});}
+  while(lvBeers>=10){lvBeers-=10;level++;score+=1000;banner={t:0,s:'LIVELLO '+level+'!'};sfx.level();}}
 function collect(it){it.got=true;let col='#ffe07a';
   if(it.k==='beer'){score+=100*level;pops.push({x:it.x,y:it.y-8,s:'+'+100*level,c:'#fff',t:0,life:40});sfx.beer();addBeers(1);}
   else if(it.k==='gold'){score+=500*level;pops.push({x:it.x,y:it.y-8,s:'+3 BIRRE!',c:'#ffe23a',t:0,life:55});sfx.gold();addBeers(3);}
@@ -527,10 +531,19 @@ document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'&&!paused)togglePause();});
 addEventListener('blur',()=>{inp.l=inp.r=inp.j=false;});
 
+/* ---------- drunk controls: the more beers, the more the touch keys blur, double and drift ---------- */
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wob=[[dpad,0],[$('jw'),2.1]];let drunk=0,drunkT=0,drunkOn=false;
+function drunkFx(now){drunk+=((state==='play'?clamp((beers-2)/34,0,1):0)-drunk)*.04;
+  if(drunk<.004){if(drunkOn){drunkOn=false;for(const w of wob)w[0].style.transform=w[0].style.filter='';}return;}
+  drunkOn=true;if(!paused)drunkT=now/1000;const t=drunkT,A=calm?0:drunk*(mqP.matches?30:16);
+  for(const[e,ph]of wob){const x=Math.sin(t*1.1+ph)*A+Math.sin(t*2.7+ph*2)*A*.35,y=Math.cos(t*.8+ph)*A*.6,r=calm?0:Math.sin(t*.9+ph)*drunk*9,g=3+Math.sin(t*1.7+ph)*drunk*10;
+    e.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) rotate('+r.toFixed(1)+'deg)';
+    e.style.filter='blur('+(drunk*3).toFixed(1)+'px) drop-shadow('+g.toFixed(1)+'px 0 0 rgba(247,231,196,'+(drunk*.45).toFixed(2)+'))';}}
+
 /* ---------- main loop ---------- */
 reset();
 const STEP=1000/60;let last=0,acc=0;
-function loop(t){requestAnimationFrame(loop);if(!last)last=t;let dt=t-last;last=t;if(dt>100)dt=100;acc+=dt;let n=0;while(acc>=STEP&&n<5){update();acc-=STEP;n++;}if(n===5)acc=0;draw();}
+function loop(t){requestAnimationFrame(loop);if(!last)last=t;let dt=t-last;last=t;if(dt>100)dt=100;acc+=dt;let n=0;while(acc>=STEP&&n<5){update();acc-=STEP;n++;}if(n===5)acc=0;draw();drunkFx(t);}
 requestAnimationFrame(loop);
 })();
 </script>
