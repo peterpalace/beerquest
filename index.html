@@ -135,6 +135,15 @@ const HEART_ROWS=[".RR...RR.","RRRR.RRRR","RWRRRRRRR","RRRRRRRRR",".RRRRRRR.",".
 const HEART=padOutline(spr(HEART_ROWS,{R:'#ff3b4a',W:'#ffc0c6'}));
 const HEART0=padOutline(spr(HEART_ROWS,{R:'#3d2c55',W:'#3d2c55'}));
 
+// boosts: icon inside a round badge, plus a small icon for the HUD
+const BOOSTS={shield:{c:'#8fd0ff',n:'SCUDO!',d:1200},magnet:{c:'#ff6a6a',n:'CALAMITA!',d:480},spring:{c:'#9aff8a',n:'SUPER SALTO!',d:480},x2:{c:'#ffe23a',n:'DOPPIO MALTO!',d:480},coffee:{c:'#e8c9a0',n:'CAFFÈ! LUCIDO!',d:600}};
+const BICON={shield:spr(["SSSSSSSS","SWWSSSSs","SWSSSSSs","SSSSSSSs","SSSSSSss",".SSSSss.","..SSss..","...ss..."],{S:'#5aa8f0',W:'#e8f4ff',s:'#2f6fc0'}),
+  magnet:spr([".RRRRRR.","RRRRRRRR","RRR..RRR","RR....RR","RR....RR","RR....RR","WW....WW","WW....WW"],{R:'#e22b2b',W:'#f4f4f8'}),
+  spring:spr(["RRRRRRRR","..GGGG..",".GG.....","..GGGG..",".....GG.","..GGGG..",".GG.....","RRRRRRRR"],{R:'#3fbf6a',G:'#d8dcee'}),
+  x2:(()=>{const[c,g]=mk(11,7);glyphs(g,'X2',0,0,1,'#ffe23a');return c;})(),
+  coffee:spr(["..s..s..",".s..s...","WWWWWW..","WCCCCWWW","WCCCCW.W","WWWWWWWW",".WWWW...","GGGGGGG."],{s:'#d8dcee',W:'#f4f4f8',C:'#6b3a1c',G:'#9aa0b8'})};
+const BADGE={},BMINI={};for(const k in BOOSTS){const ic=BICON[k],[c,g]=mk(18,18);disc(g,9,9,8,BOOSTS[k].c);disc(g,9,9,7,'#141a52');disc(g,9,7,5,'#1d2670');g.drawImage(ic,9-(ic.width>>1),9-(ic.height>>1));BADGE[k]=padOutline(c);BMINI[k]=padOutline(ic);}
+
 const BARREL=(()=>{const w=20,h=24;const[c,g]=mk(w,h);
   for(let y=0;y<h;y++){const t=y/(h-1),hw=Math.round(7.6+2.4*Math.sin(Math.PI*t)),x0=10-hw,n=hw*2;
     const hoop=(y===3||y===4||y===19||y===20),thin=(y===9||y===14);
@@ -324,7 +333,8 @@ function noise(d,vol,dt){if(!aok())return;try{if(!nbuf){nbuf=ac.createBuffer(1,a
 const N=m=>440*Math.pow(2,(m-69)/12);
 const sfx={jump(){tone(260,.14,'square',.06,0,640);},beer(){tone(N(83),.07,'square',.08);tone(N(88),.22,'square',.08,.07);},
   gold(){[84,88,91,96].forEach((m,i)=>tone(N(m),.1,'square',.08,i*.06));tone(N(100),.3,'square',.07,.24);},heart(){tone(N(76),.09,'triangle',.2);tone(N(81),.09,'triangle',.2,.09);tone(N(88),.2,'triangle',.2,.18);},
-  hit(){tone(240,.32,'sawtooth',.12,0,60);noise(.2,.14);},hic(){tone(430,.09,'square',.08,0,1080);},tick(){tone(880,.05,'square',.06);},
+  hit(){tone(240,.32,'sawtooth',.12,0,60);noise(.2,.14);},hic(){tone(430,.09,'square',.08,0,1080);},boost(){[76,79,84,88].forEach((m,i)=>tone(N(m),.09,'square',.08,i*.055));tone(N(91),.25,'triangle',.2,.22);},
+  block(){tone(1250,.14,'square',.08,0,480);noise(.08,.08);},boing(){tone(170,.2,'square',.07,0,920);},tick(){tone(880,.05,'square',.06);},
   level(){[72,76,79,84,88].forEach((m,i)=>tone(N(m),.1,'square',.09,i*.08));tone(N(91),.35,'square',.09,.4);},
   over(){[67,64,60,55].forEach((m,i)=>tone(N(m),.22,'triangle',.22,i*.2));tone(N(48),.6,'triangle',.22,.8);},
   end(){[72,72,76,79,84].forEach((m,i)=>tone(N(m),.14,'square',.09,i*.13));tone(N(88),.5,'square',.09,.65);}};
@@ -341,7 +351,8 @@ function music(){if(!aok())return;const t=ac.currentTime;if(nextT<t)nextT=t+.05;
 let state='title',paused=false,frame=0,overT=0,overKind=0,newRec=false;
 let P,solids=[],plats=[],items=[],foes=[],parts=[],pops=[];
 let camX=0,camP=0,genX=0,score=0,beers=0,lvBeers=0,level=1,hearts=3,timeLeft=99,tAcc=0,shake=0,banner=null,spawnT=0,backT=0,lastPat='';
-let drunkSt=0,hicT=0,dodgeK=0,dodgeM=0;
+let drunkSt=0,hicT=0,dodgeK=0,dodgeM=0,nextBoost=650;
+const boost={shield:0,magnet:0,spring:0,x2:0,coffee:0};   // frames left for each active boost
 let best=0;try{best=parseInt(localStorage.getItem('beerquest_best'),10)||0;}catch(e){}
 const isTouch=()=>document.body.classList.contains('touch');
 
@@ -363,9 +374,12 @@ const PAT={
 const PATW=[['line',3],['arc',1],['b1',3],['b2',3],['b3',2],['stairs',2],['platL',3],['platH',2],['mix',2]];
 function gen(){while(genX<camX+W+140){let tot=0;for(const p of PATW)if(p[0]!==lastPat)tot+=p[1];let r=Math.random()*tot,name='line';
     for(const p of PATW){if(p[0]===lastPat)continue;if((r-=p[1])<=0){name=p[0];break;}}
-    lastPat=name;genX+=PAT[name](genX)+rint(84,150);}}
+    lastPat=name;const pw=PAT[name](genX),gap=rint(84,150);
+    if(genX>nextBoost){const pool=['shield','magnet','spring','x2'];if(drunkSt>=2)pool.push('coffee','coffee');   // a boost floats in the gap, a jump away
+      addItem(pick(pool),genX+pw+(gap>>1),GY-58);nextBoost=genX+rint(1100,1600);}
+    genX+=pw+gap;}}
 
-function reset(){solids=[];plats=[];items=[];foes=[];parts=[];pops=[];camX=0;camP=0;genX=250;frame=0;score=0;beers=0;lvBeers=0;level=1;hearts=3;timeLeft=99;tAcc=0;shake=0;banner=null;spawnT=150;backT=0;lastPat='';paused=false;drunkSt=0;quipT=0;hicT=300;dodgeK=0;dodgeM=0;
+function reset(){solids=[];plats=[];items=[];foes=[];parts=[];pops=[];camX=0;camP=0;genX=250;frame=0;score=0;beers=0;lvBeers=0;level=1;hearts=3;timeLeft=99;tAcc=0;shake=0;banner=null;spawnT=150;backT=0;lastPat='';paused=false;drunkSt=0;quipT=0;hicT=300;dodgeK=0;dodgeM=0;nextBoost=650;for(const k in boost)boost[k]=0;
   P={x:118,y:GY-30,w:10,h:30,vx:0,vy:0,dir:1,ground:true,coy:0,buf:0,inv:0,hurt:0,an:0,hic:0};
   addItem('beer',160,GY-13);addItem('beer',182,GY-13);addItem('beer',204,GY-34);addItem('beer',222,GY-48);gen();}
 function start(){reset();state='play';inp.jp=false;nextT=0;mstep=0;banner={t:0,s:'VIA!'};$('bPause').textContent='PAUSA';}
@@ -389,9 +403,11 @@ function updPlayer(){const p=P,was=p.ground;
   else{p.vx*=p.ground?.7:.93;if(Math.abs(p.vx)<.06)p.vx=0;}
   if(p.ground)p.coy=7;else if(p.coy>0)p.coy--;
   if(inp.jp){p.buf=7;inp.jp=false;}else if(p.buf>0)p.buf--;
-  if(p.buf>0&&p.coy>0&&p.hurt<=0){p.vy=JUMP;p.coy=0;p.buf=0;sfx.jump();dust(p.x+5,p.y+p.h,3);}
+  if(p.buf>0&&p.coy>0&&p.hurt<=0){p.coy=0;p.buf=0;dust(p.x+5,p.y+p.h,3);
+    if(boost.spring>0){p.vy=JUMP*1.25;sfx.boing();for(let i=0;i<6;i++)parts.push({x:p.x+5+rnd(-5,5),y:p.y+p.h,vx:rnd(-.8,.8),vy:rnd(.2,1.2),life:rint(10,18),c:'#9aff8a',g:.02});}
+    else{p.vy=JUMP;sfx.jump();}}
   if(p.hic>0)p.hic--;
-  if(drunkSt>=2&&--hicT<=0&&p.ground&&p.hurt<=0&&p.vy>=0){const r=[[420,660],[300,480],[210,360]][drunkSt-2];hicT=rint(r[0],r[1]);   // hiccup: a small hop he did not ask for
+  if(drunkSt>=2&&boost.coffee<=0&&--hicT<=0&&p.ground&&p.hurt<=0&&p.vy>=0){const r=[[420,660],[300,480],[210,360]][drunkSt-2];hicT=rint(r[0],r[1]);   // hiccup: a small hop he did not ask for
     p.vy=-3;p.hic=14;p.coy=0;sfx.hic();pops=pops.filter(q=>q.f!==P);pops.push({f:P,s:'HIC!',t:0,life:42,b:1});quipT=Math.max(quipT,frame+70);}
   if(!inp.j&&p.vy<-2.2&&p.hurt<=0&&!p.hic)p.vy=-2.2;
   p.vy=Math.min(p.vy+GRAV,6.5);
@@ -417,7 +433,10 @@ function updFoes(){for(const f of foes){
     if(hit&&f.ground&&f.t==='scoot'){f.dir=-f.dir;f.vx=-f.vx;}
     f.an+=f.t==='kid'?Math.abs(f.vx)*.16:.08;}}
 function foeBoxes(f){if(f.t==='mom')return[[f.x+2,f.y+5,f.w-4,f.h-5],[f.dir<0?f.x-14:f.x+f.w+2,GY-12,12,12]];return[[f.x+1,f.y+4,f.w-2,f.h-4]];}
-function hurt(f){hearts--;P.inv=140;P.hurt=24;P.vy=-3.6;P.vx=(P.x+P.w/2<f.x+f.w/2?-2.4:2.4);shake=10;sfx.hit();
+function hurt(f){
+  if(boost.shield>0){boost.shield=0;P.inv=90;shake=5;sfx.block();pops.push({x:P.x+5,y:P.y-12,s:'PARATO!',c:'#8fd0ff',t:0,life:60});   // the shield takes the hit
+    for(let i=0;i<12;i++){const a=i/12*TAU;parts.push({x:P.x+5+Math.cos(a)*14,y:P.y+14+Math.sin(a)*16,vx:Math.cos(a)*1.6,vy:Math.sin(a)*1.6,life:rint(12,20),c:i&1?'#e8f4ff':'#5aa8f0',g:.03});}return;}
+  hearts--;P.inv=140;P.hurt=24;P.vy=-3.6;P.vx=(P.x+P.w/2<f.x+f.w/2?-2.4:2.4);shake=10;sfx.hit();
   const s=pick(f.t==='mom'?['EHI!','ATTENTO!','MA INSOMMA!','CHE MODI!']:['AHIA!','MAMMAAA!','UEEE!','OH!']);pops.push({f,x:0,y:0,s,t:0,life:70,b:1});
   for(let i=0;i<8;i++)parts.push({x:P.x+5,y:P.y+12,vx:rnd(-2,2),vy:rnd(-2.5,0),life:rint(14,24),c:pick(['#fff','#ff3b4a','#ffd24a']),g:.12});
   if(hearts<=0)gameOver(0);}
@@ -438,9 +457,10 @@ function jumpOvers(){const pc=P.x+P.w/2,feet=P.y+P.h;for(const f of foes){const 
 function addBeers(n){beers+=n;lvBeers+=n;const st=beers>=36?4:beers>=26?3:beers>=16?2:beers>=8?1:0;
   if(st>drunkSt){drunkSt=st;pops.push({x:P.x+5,y:P.y-22,s:['','BRILLO!','ALTICCIO!','UBRIACO!','SBRONZO!'][st],c:'#9aff8a',t:0,life:90});}
   while(lvBeers>=10){lvBeers-=10;level++;score+=1000;banner={t:0,s:'LIVELLO '+level+'!'};sfx.level();}}
-function collect(it){it.got=true;let col='#ffe07a';
-  if(it.k==='beer'){score+=100*level;pops.push({x:it.x,y:it.y-8,s:'+'+100*level,c:'#fff',t:0,life:40});sfx.beer();addBeers(1);}
-  else if(it.k==='gold'){score+=500*level;pops.push({x:it.x,y:it.y-8,s:'+3 BIRRE!',c:'#ffe23a',t:0,life:55});sfx.gold();addBeers(3);}
+function collect(it){it.got=true;let col='#ffe07a';const B=BOOSTS[it.k],m=boost.x2>0?2:1;
+  if(B){boost[it.k]=B.d;score+=200;col=B.c;pops.push({x:it.x,y:it.y-12,s:B.n,c:B.c,t:0,life:75});sfx.boost();}
+  else if(it.k==='beer'){score+=100*level*m;pops.push({x:it.x,y:it.y-8,s:'+'+100*level*m,c:m>1?'#ffe23a':'#fff',t:0,life:40});sfx.beer();addBeers(m);}
+  else if(it.k==='gold'){score+=500*level*m;pops.push({x:it.x,y:it.y-8,s:'+'+3*m+' BIRRE!',c:'#ffe23a',t:0,life:55});sfx.gold();addBeers(3*m);}
   else{col='#ff8a96';if(hearts<3){hearts++;pops.push({x:it.x,y:it.y-8,s:'+1 VITA',c:'#ff8a96',t:0,life:55});}else{score+=300;pops.push({x:it.x,y:it.y-8,s:'+300',c:'#ff8a96',t:0,life:40});}sfx.heart();}
   for(let i=0;i<10;i++){const a=i/10*TAU;parts.push({x:it.x,y:it.y,vx:Math.cos(a)*rnd(.6,1.8),vy:Math.sin(a)*rnd(.6,1.8)-.5,life:rint(12,22),c:i%3?col:'#fff',g:.06});}}
 function updParts(){let n=0;for(const p of parts){p.px=p.x;p.py=p.y;p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;if(--p.life>0)parts[n++]=p;}parts.length=n;n=0;for(const p of pops)if(++p.t<p.life)pops[n++]=p;pops.length=n;}
@@ -458,7 +478,11 @@ function update(){frame++;
   if(--spawnT<=0){spawnFoe();spawnT=Math.max(46,165-14*(level-1))*rnd(.65,1.3);}
   if(backT>0&&--backT===0)foes.push(mkKid(camX-14,1,3.3));
   updFoes();
-  for(const it of items){it.tp=it.t;it.t+=.08;if(!it.got&&P.x-2<it.x+6&&P.x+P.w+2>it.x-6&&P.y-2<it.y+7&&P.y+P.h+2>it.y-7)collect(it);}
+  for(const k in boost)if(boost[k]>0)boost[k]--;
+  for(const it of items){it.tp=it.t;it.t+=.08;if(it.got)continue;
+    if((it.mg||boost.magnet>0)&&(it.k==='beer'||it.k==='gold')){const dx=P.x+5-it.x,dy=P.y+15-it.y,d=Math.hypot(dx,dy);   // magnet: nearby beers fly to the hero
+      if(it.mg||d<76){it.mg=1;it.px=it.x;it.py=it.y;const sp=Math.min(d,3.6);if(d>.01){it.x+=dx/d*sp;it.y+=dy/d*sp;}}}
+    if(P.x-2<it.x+6&&P.x+P.w+2>it.x-6&&P.y-2<it.y+7&&P.y+P.h+2>it.y-7)collect(it);}
   if(P.inv<=0){const px=P.x+1,py=P.y+5,pw=P.w-2,ph=P.h-6;outer:for(const f of foes)for(const b of foeBoxes(f))if(px<b[0]+b[2]&&px+pw>b[0]&&py<b[1]+b[3]&&py+ph>b[1]){hurt(f);break outer;}}
   if(state==='play')jumpOvers();
   updParts();if(shake>0)shake--;if(banner&&++banner.t>100)banner=null;
@@ -468,7 +492,8 @@ function update(){frame++;
 /* ---------- draw ---------- */
 function tile(img,off,y){const w=img.width;let x=-(q(off)%w);for(;x<W;x+=w)ctx.drawImage(img,x,y);}
 function post(x,y){ctx.fillStyle=OUT;ctx.fillRect(x-1,y,6,GY-y);ctx.fillStyle='#7a4a18';ctx.fillRect(x,y,4,GY-y);ctx.fillStyle='#a06a30';ctx.fillRect(x,y,1,GY-y);ctx.fillStyle='#5a3410';ctx.fillRect(x+3,y,1,GY-y);}
-function drawItem(it,cx){const x=it.x-cx;if(x<-20||x>W+20)return;const y=q(it.y+Math.sin(LP(it.tp,it.t))*2);
+function drawItem(it,cx){const x=q(LP(it.px,it.x))-cx;if(x<-20||x>W+20)return;const y=q(LP(it.py,it.y)+Math.sin(LP(it.tp,it.t))*2);
+  if(BOOSTS[it.k]){ctx.fillStyle=BOOSTS[it.k].c;for(let k=0;k<8;k++){const a=k*TAU/8+frame*.05,r=12+((frame>>3)&1);ctx.fillRect(x+Math.round(Math.cos(a)*r),y+Math.round(Math.sin(a)*r),1,1);}ctx.drawImage(BADGE[it.k],x-10,y-10);return;}
   if(it.k==='heart'){const s=1+((frame>>3)&1);ctx.drawImage(HEART,x-5-(s>1?1:0),y-5-(s>1?1:0),HEART.width+(s>1?2:0),HEART.height+(s>1?2:0));return;}
   const gold=it.k==='gold',rot=frame*.03+it.t*.2;ctx.fillStyle=gold?'#fffbe0':'#fff3b0';
   for(let k=0;k<8;k++){const a=k*TAU/8+(gold?rot:0),r0=10,r1=11+((k+(frame>>3))%2?3:1)+(gold?1:0),c=Math.cos(a),s=Math.sin(a);for(let r=r0;r<=r1;r++)ctx.fillRect(x+Math.round(c*r),y+Math.round(s*r),1,1);}
@@ -484,7 +509,8 @@ function drawFoe(f,cx){const mx=q(LP(f.px,f.x)+f.w/2)-cx,by=q(LP(f.py,f.y)+f.h);
 function drawPlayer(cx){const p=P;if(p.inv>0&&state==='play'&&(frame>>2)&1)return;const S=p.dir<0?PLF:PL;let img;
   if(p.hurt>0||(state==='over'&&!overKind))img=S.hurt;else if(!p.ground)img=p.vy<0?S.jump:S.fall;else if(Math.abs(p.vx)>.25)img=S.run[Math.floor(p.an)%8];else img=S.idle;
   const mx=q(LP(p.px,p.x)+p.w/2)-cx,by=q(LP(p.py,p.y)+p.h);if(p.ground)shadow(mx,by,12);
-  ctx.drawImage(img,p.dir<0?mx-(RP.cw-1-RP.cx):mx-RP.cx,by-(RP.ch-1));}
+  ctx.drawImage(img,p.dir<0?mx-(RP.cw-1-RP.cx):mx-RP.cx,by-(RP.ch-1));
+  if(boost.shield>0&&state==='play'&&(boost.shield>150||(frame>>2)&1))for(let k=0;k<22;k++){const a=k*TAU/22+frame*.04;ctx.fillStyle=k&1?'#e8f4ff':'#5aa8f0';ctx.fillRect(mx-1+Math.round(Math.cos(a)*18),by-19+Math.round(Math.sin(a)*22),2,2);}}
 function panel(x,y,w,h){ctx.fillStyle=OUT;ctx.fillRect(x-1,y-1,w+2,h+2);ctx.fillStyle='#e8ecff';ctx.fillRect(x,y,w,h);ctx.fillStyle='#141a52';ctx.fillRect(x+1,y+1,w-2,h-2);ctx.fillStyle='#1d2670';ctx.fillRect(x+1,y+1,w-2,(h-2)>>1);}
 function hud(){
   panel(3,3,28,28);ctx.save();ctx.beginPath();ctx.rect(4,4,26,26);ctx.clip();ctx.drawImage(PBG,4,4);
@@ -502,7 +528,8 @@ function hud(){
   const cnt=String(lvBeers).padStart(2,'0')+'/10';
   if(nw){panel(rx,3,83,29);ctx.drawImage(BEER,rx+2,10);text(ctx,'BIRRE',rx+49,6,'#fff',1,OUT,1);text(ctx,cnt,rx+49,15,'#ffd24a',2,OUT,1);}
   else{panel(rx,3,120,29);ctx.drawImage(BEER,rx+3,10);text(ctx,'BIRRE RACCOLTE',rx+22,6,'#fff');text(ctx,cnt,rx+65,15,'#ffd24a',2,OUT,1);}
-  text(ctx,'TOTALE '+beers,W-4,35,'#fff',1,OUT,2);}
+  text(ctx,'TOTALE '+beers,W-4,35,'#fff',1,OUT,2);
+  let bx=4;for(const k in boost){const v=boost[k];if(v<=0)continue;if(v>=120||(frame>>2)&1){const ic=BMINI[k];ctx.drawImage(ic,bx+((13-ic.width)>>1),44);ctx.fillStyle=OUT;ctx.fillRect(bx,56,13,3);ctx.fillStyle=BOOSTS[k].c;ctx.fillRect(bx+1,57,Math.max(1,Math.round(11*v/BOOSTS[k].d)),1);}bx+=16;}}
 function drawTitle(){ctx.fillStyle='rgba(18,8,44,.55)';ctx.fillRect(0,0,W,H);const bob=Math.round(Math.sin(frame*.06)*2),m=W>>1;
   ctx.drawImage(LOGO1,m-98,14+bob);ctx.drawImage(LOGO2,m-98,48+bob);ctx.drawImage(BEERBIG,m+42,22-bob);
   text(ctx,'PRENDI TUTTE LE BIRRE CHE PUOI',m,96,'#fff',1,OUT,1);text(ctx,'SCHIVA BAMBINI E MAMME!',m,108,'#ffd24a',1,OUT,1);
@@ -584,7 +611,7 @@ addEventListener('blur',()=>{inp.l=inp.r=inp.j=false;});
 
 /* ---------- drunk controls: the more beers, the more the touch keys blur, double and drift ---------- */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wob=[[dpad,0],[$('jw'),2.1]];let drunk=0,drunkT=0,drunkOn=false,drunkFl='';
-function drunkFx(now){drunk+=((state==='play'?clamp((beers-2)/34,0,1):0)-drunk)*.04;
+function drunkFx(now){drunk+=((state==='play'&&boost.coffee<=0?clamp((beers-2)/34,0,1):0)-drunk)*.04;
   if(drunk<.004){if(drunkOn){drunkOn=false;drunkFl='';for(const w of wob)w[0].style.transform=w[0].style.filter='';}return;}
   drunkOn=true;if(!paused)drunkT=now/1000;const t=drunkT,A=calm?0:drunk*(mqP.matches?30:16);
   const fl='blur('+Math.round(drunk*12)/4+'px) drop-shadow('+Math.round(4+drunk*16)/2+'px 0 0 rgba(247,231,196,'+Math.round(drunk*9)/20+'))';
